@@ -179,7 +179,7 @@ class BackupService {
         try {
             const result = await DocumentPicker.getDocumentAsync({
                 type: ['application/json', 'text/json', 'text/plain', '*/*'],
-                copyToCacheDirectory: true,
+                copyToCacheDirectory: Platform.OS !== 'android',
             });
 
             if (result.canceled || !result.assets || result.assets.length === 0) {
@@ -202,12 +202,17 @@ class BackupService {
                     const file = new File(asset.uri);
                     content = await file.text();
                 } catch {
-                    const legacy = await import('expo-file-system/legacy').catch(() => null);
-                    if (legacy && legacy.readAsStringAsync) {
-                        content = await legacy.readAsStringAsync(asset.uri, {
-                            encoding: legacy.EncodingType.UTF8,
-                        });
-                    } else {
+                    try {
+                        const legacy = await import('expo-file-system/legacy').catch(() => null);
+                        if (legacy && legacy.readAsStringAsync) {
+                            content = await legacy.readAsStringAsync(asset.uri, {
+                                encoding: legacy.EncodingType.UTF8,
+                            });
+                        } else {
+                            const res = await fetch(asset.uri);
+                            content = await res.text();
+                        }
+                    } catch {
                         const res = await fetch(asset.uri);
                         content = await res.text();
                     }
