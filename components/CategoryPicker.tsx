@@ -1,8 +1,8 @@
 import { Category } from '@/types';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Modal, Portal, Searchbar, Text } from 'react-native-paper';
+import { FlatList, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Searchbar, Text } from 'react-native-paper';
 import CategoryService from '../services/CategoryService';
 
 interface CategoryPickerProps {
@@ -46,13 +46,17 @@ const CategoryPicker = ({ visible, onDismiss, onSelect, type }: CategoryPickerPr
         }
     }, [visible, type, loadCategories]);
 
+    const handleDismiss = () => {
+        onDismiss();
+        setSearchQuery('');
+    };
+
     const renderCategoryItem = ({ item }: { item: Category }) => (
         <TouchableOpacity
             style={styles.categoryItem}
             onPress={() => {
                 onSelect(item);
-                onDismiss();
-                setSearchQuery('');
+                handleDismiss();
             }}
         >
             <View style={styles.categoryContent}>
@@ -66,40 +70,48 @@ const CategoryPicker = ({ visible, onDismiss, onSelect, type }: CategoryPickerPr
     );
 
     return (
-        <Portal>
-            <Modal
-                visible={visible}
-                onDismiss={() => {
-                    onDismiss();
-                    setSearchQuery('');
-                }}
-                contentContainerStyle={styles.modalContainer}
-            >
-                <Text style={styles.title}>{t('select_category')}</Text>
+        <Modal
+            visible={visible}
+            transparent
+            animationType="fade"
+            statusBarTranslucent
+            onRequestClose={handleDismiss}
+        >
+            <View style={styles.overlay}>
+                <Pressable style={StyleSheet.absoluteFill} onPress={handleDismiss} />
+                <View style={styles.modalContainer}>
+                    <Text style={styles.title}>{t('select_category')}</Text>
 
-                <Searchbar
-                    placeholder={t('search_category')}
-                    onChangeText={setSearchQuery}
-                    value={searchQuery}
-                    style={styles.searchBar}
-                />
+                    <Searchbar
+                        placeholder={t('search_category')}
+                        onChangeText={setSearchQuery}
+                        value={searchQuery}
+                        style={styles.searchBar}
+                    />
 
-                <FlatList
-                    data={filteredCategories}
-                    renderItem={renderCategoryItem}
-                    keyExtractor={(item) => item.id.toString()}
-                    style={styles.list}
-                    showsVerticalScrollIndicator={false}
-                />
-            </Modal>
-        </Portal>
+                    <FlatList
+                        data={filteredCategories}
+                        renderItem={renderCategoryItem}
+                        keyExtractor={(item) => item.id.toString()}
+                        style={styles.list}
+                        showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
+                    />
+                </View>
+            </View>
+        </Modal>
     );
 };
 
 const styles = StyleSheet.create({
+    overlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        padding: 20,
+    },
     modalContainer: {
         backgroundColor: 'white',
-        margin: 20,
         borderRadius: 16,
         maxHeight: '80%',
         padding: 20,
