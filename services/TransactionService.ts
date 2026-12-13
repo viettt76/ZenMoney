@@ -202,7 +202,7 @@ class TransactionService {
     }
 
     // Search transactions with filters
-    async searchTransactions(filters: { startDate?: string; endDate?: string; type?: string; categoryId?: number; paymentMethod?: string; limit?: number; keyword?: string; note?: string }): Promise<Transaction[]> {
+    async searchTransactions(filters: { startDate?: string; endDate?: string; type?: string; categoryId?: number; categoryIds?: number[]; paymentMethod?: string; limit?: number; keyword?: string; note?: string }): Promise<Transaction[]> {
         try {
             let query = `
                 SELECT t.*, c.name as category_name, c.color as category_color, c.icon as category_icon
@@ -224,7 +224,11 @@ class TransactionService {
                 query += ' AND t.type = ?';
                 params.push(filters.type);
             }
-            if (filters.categoryId) {
+            if (filters.categoryIds && filters.categoryIds.length > 0) {
+                const placeholders = filters.categoryIds.map(() => '?').join(', ');
+                query += ` AND t.category_id IN (${placeholders})`;
+                params.push(...filters.categoryIds);
+            } else if (filters.categoryId) {
                 query += ' AND t.category_id = ?';
                 params.push(filters.categoryId);
             }
@@ -232,23 +236,24 @@ class TransactionService {
                 query += ' AND t.payment_method = ?';
                 params.push(filters.paymentMethod);
             }
-            const noteFilter = filters.keyword || filters.note;
-            if (noteFilter && noteFilter.trim()) {
-                query += ' AND t.note LIKE ?';
-                params.push(`%${noteFilter.trim()}%`);
-            }
+            const noteFilter = (filters.keyword || filters.note || '').trim().toLowerCase();
 
             query += ' ORDER BY t.date DESC, t.created_at DESC';
 
-            if (filters.limit) {
+            const limit = filters.limit || 100;
+            if (!noteFilter) {
                 query += ' LIMIT ?';
-                params.push(filters.limit);
-            } else {
-                query += ' LIMIT 100'; // Default limit
+                params.push(limit);
             }
 
-            const transactions = await getAllRows(query, params);
-            return transactions as Transaction[];
+            const rows = (await getAllRows(query, params)) as Transaction[];
+            if (!noteFilter) {
+                return rows;
+            }
+
+            return rows
+                .filter((tx) => (tx.note || '').toLowerCase().includes(noteFilter))
+                .slice(0, limit);
         } catch (error) {
             console.error('Error searching transactions:', error);
             throw error;

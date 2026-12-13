@@ -6,8 +6,8 @@ import { Transaction } from '@/types';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Card, FAB, IconButton, Modal, Portal, Text } from 'react-native-paper';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Button, Card, FAB, IconButton, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const HomeScreen = () => {
@@ -145,26 +145,35 @@ const HomeScreen = () => {
                     </Card.Content>
                 </Card>
 
-                <Portal>
-                    <Modal visible={visible} onDismiss={() => setVisible(false)} contentContainerStyle={styles.modalContent}>
-                        <Text style={styles.sectionTitle}>{t('balance_total')}</Text>
-                        <View style={styles.breakdownItem}>
-                            <Text style={styles.breakdownLabel}>{t('cash')}</Text>
-                            <Text style={[styles.breakdownAmount, { color: balanceBreakdown.cash >= 0 ? '#4CAF50' : '#F44336' }]}>
-                                {formatMoney(balanceBreakdown.cash)}
-                            </Text>
+                <Modal
+                    visible={visible}
+                    transparent
+                    animationType="fade"
+                    statusBarTranslucent
+                    onRequestClose={() => setVisible(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
+                        <View style={styles.modalContent}>
+                            <Text style={styles.sectionTitle}>{t('balance_total')}</Text>
+                            <View style={styles.breakdownItem}>
+                                <Text style={styles.breakdownLabel}>{t('cash')}</Text>
+                                <Text style={[styles.breakdownAmount, { color: balanceBreakdown.cash >= 0 ? '#4CAF50' : '#F44336' }]}>
+                                    {formatMoney(balanceBreakdown.cash)}
+                                </Text>
+                            </View>
+                            <View style={styles.breakdownItem}>
+                                <Text style={styles.breakdownLabel}>{t('e_wallet')}</Text>
+                                <Text style={[styles.breakdownAmount, { color: balanceBreakdown.eWallet >= 0 ? '#4CAF50' : '#F44336' }]}>
+                                    {formatMoney(balanceBreakdown.eWallet)}
+                                </Text>
+                            </View>
+                            <Button onPress={() => setVisible(false)} style={{ marginTop: 16 }}>
+                                {t('ok')}
+                            </Button>
                         </View>
-                        <View style={styles.breakdownItem}>
-                            <Text style={styles.breakdownLabel}>{t('e_wallet')}</Text>
-                            <Text style={[styles.breakdownAmount, { color: balanceBreakdown.eWallet >= 0 ? '#4CAF50' : '#F44336' }]}>
-                                {formatMoney(balanceBreakdown.eWallet)}
-                            </Text>
-                        </View>
-                        <Button onPress={() => setVisible(false)} style={{ marginTop: 16 }}>
-                            {t('ok')}
-                        </Button>
-                    </Modal>
-                </Portal>
+                    </View>
+                </Modal>
 
                 {/* Recent Transactions */}
                 <View style={styles.section}>
@@ -268,11 +277,20 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         marginBottom: 4,
     },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
     modalContent: {
+        width: '100%',
+        maxWidth: 420,
         backgroundColor: 'white',
         padding: 20,
-        margin: 20,
-        borderRadius: 8,
+        borderRadius: 16,
+        elevation: 5,
     },
     breakdownItem: {
         flexDirection: 'row',

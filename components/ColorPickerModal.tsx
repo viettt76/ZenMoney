@@ -1,6 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { IconButton, Modal, Portal, Text } from 'react-native-paper';
+import { Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { IconButton, Text } from 'react-native-paper';
 
 interface ColorPickerModalProps {
     visible: boolean;
@@ -24,42 +24,60 @@ const COLORS = [
 
 export default function ColorPickerModal({ visible, onDismiss, onSelect, currentColor }: ColorPickerModalProps) {
     return (
-        <Portal>
-            <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.container}>
-                <Text style={styles.title}>Chọn màu sắc</Text>
+        <Modal
+            visible={visible}
+            transparent
+            animationType="fade"
+            statusBarTranslucent
+            onRequestClose={onDismiss}
+        >
+            <View style={styles.overlay}>
+                <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} />
+                <View style={styles.container}>
+                    <Text style={styles.title}>Chọn màu sắc</Text>
 
-                <ScrollView contentContainerStyle={styles.grid}>
-                    {COLORS.map((color) => (
-                        <TouchableOpacity
-                            key={color}
-                            style={[
-                                styles.colorOption,
-                                { backgroundColor: color },
-                                currentColor === color && styles.selectedOption
-                            ]}
-                            onPress={() => {
-                                onSelect(color);
-                                onDismiss();
-                            }}
-                        >
-                            {currentColor === color && (
-                                <IconButton icon="check" iconColor="white" size={20} />
-                            )}
-                        </TouchableOpacity>
-                    ))}
-                </ScrollView>
-            </Modal>
-        </Portal>
+                    <ScrollView contentContainerStyle={styles.grid}>
+                        {COLORS.map((color) => (
+                            <TouchableOpacity
+                                key={color}
+                                style={[
+                                    styles.colorOption,
+                                    { backgroundColor: color },
+                                    currentColor === color && styles.selectedOption
+                                ]}
+                                onPress={() => {
+                                    onSelect(color);
+                                    onDismiss();
+                                }}
+                            >
+                                {currentColor === color && (
+                                    <IconButton icon="check" iconColor="white" size={20} />
+                                )}
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                </View>
+            </View>
+        </Modal>
     );
 }
 
 const styles = StyleSheet.create({
+    overlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
     container: {
+        width: '100%',
+        maxWidth: 420,
         backgroundColor: 'white',
-        margin: 20,
         borderRadius: 16,
         padding: 20,
         maxHeight: '70%',
+        elevation: 5,
     },
     title: {
         fontSize: 18,

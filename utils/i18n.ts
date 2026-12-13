@@ -121,6 +121,10 @@ export const resources = {
             "restore": "Restore",
             "file_not_found": "Could not read selected file",
             "processing": "Processing...",
+            "selected_count": "{{count}} selected",
+            "clear_selection": "Clear",
+            "no_categories": "No categories yet",
+            "no_matching_transactions": "No matching transactions",
         }
     },
     vi: {
@@ -242,6 +246,10 @@ export const resources = {
             "restore": "Khôi phục",
             "file_not_found": "Không thể đọc tệp đã chọn",
             "processing": "Đang xử lý...",
+            "selected_count": "Đã chọn {{count}}",
+            "clear_selection": "Bỏ chọn",
+            "no_categories": "Chưa có danh mục nào",
+            "no_matching_transactions": "Không có giao dịch phù hợp",
         }
     }
 };

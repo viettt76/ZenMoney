@@ -4,8 +4,8 @@ import CategoryService from '@/services/CategoryService';
 import { Stack } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, FAB, IconButton, Modal, Portal, Provider, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Button, FAB, IconButton, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 
 interface Category {
     id: number;
@@ -31,6 +31,7 @@ export default function CategoriesScreen() {
     const [icon, setIcon] = useState('help-circle');
     const [budgetLimit, setBudgetLimit] = useState('');
     const [editingId, setEditingId] = useState<number | null>(null);
+    const [modalKey, setModalKey] = useState(0);
 
     useEffect(() => {
         loadCategories();
@@ -61,6 +62,7 @@ export default function CategoriesScreen() {
             setIcon('help-circle');
             setBudgetLimit('');
         }
+        setModalKey((prev) => prev + 1);
         setVisible(true);
     };
 
@@ -132,86 +134,100 @@ export default function CategoriesScreen() {
     );
 
     return (
-        <Provider>
-            <View style={styles.container}>
-                <Stack.Screen options={{ title: t('category_management') }} />
-                <FlatList
-                    data={categories}
-                    keyExtractor={(item) => item.id.toString()}
-                    renderItem={renderItem}
-                    contentContainerStyle={styles.listContent}
-                />
+        <View style={styles.container}>
+            <Stack.Screen options={{ title: t('category_management') }} />
+            <FlatList
+                data={categories}
+                keyExtractor={(item) => item.id.toString()}
+                renderItem={renderItem}
+                contentContainerStyle={styles.listContent}
+            />
 
-                <Portal>
-                    <Modal visible={visible} onDismiss={hideModal} contentContainerStyle={styles.modalContainer}>
-                        <Text style={styles.modalTitle}>{editingId ? t('edit_category') : t('add_category')}</Text>
+            <Modal
+                visible={visible && !colorPickerVisible}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={hideModal}
+            >
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    style={styles.modalOverlay}
+                >
+                    <Pressable style={StyleSheet.absoluteFill} onPress={hideModal} />
+                    <View style={styles.modalContainer}>
+                        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                            <Text style={styles.modalTitle}>{editingId ? t('edit_category') : t('add_category')}</Text>
 
-                        <TextInput
-                            label={t('category_name')}
-                            value={name}
-                            onChangeText={setName}
-                            style={styles.input}
-                            mode="outlined"
-                        />
-
-                        <SegmentedButtons
-                            value={type}
-                            onValueChange={setType}
-                            buttons={[
-                                { value: 'expense', label: t('expense') },
-                                { value: 'income', label: t('income') },
-                            ]}
-                            style={styles.segmentedButton}
-                        />
-
-                        {type === 'expense' && (
                             <TextInput
-                                label={t('budget_limit')}
-                                value={budgetLimit}
-                                onChangeText={setBudgetLimit}
-                                keyboardType="numeric"
+                                key={`name-${modalKey}`}
+                                label={t('category_name')}
+                                defaultValue={name}
+                                onChangeText={setName}
                                 style={styles.input}
                                 mode="outlined"
-                                left={<TextInput.Affix text={currency === 'VND' ? '₫' : '$'} />}
                             />
-                        )}
 
-                        <TouchableOpacity onPress={() => setColorPickerVisible(true)}>
-                            <View pointerEvents="none">
+                            <SegmentedButtons
+                                value={type}
+                                onValueChange={setType}
+                                buttons={[
+                                    { value: 'expense', label: t('expense') },
+                                    { value: 'income', label: t('income') },
+                                ]}
+                                style={styles.segmentedButton}
+                            />
+
+                            {type === 'expense' && (
                                 <TextInput
-                                    label={t('color')}
+                                    key={`budget-${modalKey}`}
+                                    label={t('budget_limit')}
+                                    defaultValue={budgetLimit}
+                                    onChangeText={setBudgetLimit}
+                                    keyboardType="numeric"
                                     style={styles.input}
                                     mode="outlined"
-                                    editable={false}
-                                    right={<TextInput.Icon icon="chevron-down" />}
-                                    left={<TextInput.Icon icon="circle" color={color} />}
+                                    left={<TextInput.Affix text={currency === 'VND' ? '₫' : '$'} />}
                                 />
-                            </View>
-                        </TouchableOpacity>
+                            )}
 
-                        <Button mode="contained" onPress={handleSave} style={styles.saveButton}>
-                            {t('save')}
-                        </Button>
-                    </Modal>
+                            <TouchableOpacity onPress={() => setColorPickerVisible(true)}>
+                                <View pointerEvents="none">
+                                    <TextInput
+                                        label={t('color')}
+                                        style={styles.input}
+                                        mode="outlined"
+                                        editable={false}
+                                        right={<TextInput.Icon icon="chevron-down" />}
+                                        left={<TextInput.Icon icon="circle" color={color} />}
+                                    />
+                                </View>
+                            </TouchableOpacity>
 
-                    <ColorPickerModal
-                        visible={colorPickerVisible}
-                        onDismiss={() => setColorPickerVisible(false)}
-                        onSelect={(selectedColor) => {
-                            setColor(selectedColor);
-                            setColorPickerVisible(false);
-                        }}
-                        currentColor={color}
-                    />
-                </Portal>
+                            <Button mode="contained" onPress={handleSave} style={styles.saveButton}>
+                                {t('save')}
+                            </Button>
+                        </ScrollView>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
 
-                <FAB
-                    icon="plus"
-                    style={styles.fab}
-                    onPress={() => showModal()}
-                />
-            </View>
-        </Provider>
+            <ColorPickerModal
+                visible={colorPickerVisible}
+                onDismiss={() => setColorPickerVisible(false)}
+                onSelect={(selectedColor) => {
+                    setColor(selectedColor);
+                    setColorPickerVisible(false);
+                }}
+                currentColor={color}
+            />
+
+            <FAB
+                icon="plus"
+                style={styles.fab}
+                onPress={() => showModal()}
+            />
+        </View>
     );
 }
 
@@ -272,11 +288,21 @@ const styles = StyleSheet.create({
         bottom: 0,
         backgroundColor: '#6200ee',
     },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
     modalContainer: {
+        width: '100%',
+        maxWidth: 440,
+        maxHeight: '85%',
         backgroundColor: 'white',
         padding: 20,
-        margin: 20,
-        borderRadius: 8,
+        borderRadius: 16,
+        elevation: 5,
     },
     modalTitle: {
         fontSize: 20,

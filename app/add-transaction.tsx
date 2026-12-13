@@ -408,8 +408,9 @@ export default function AddTransactionScreen() {
                 />
 
                 <TextInput
+                    key={`amount-${id || recurringId || 'new'}`}
                     label={t('amount')}
-                    value={amount}
+                    defaultValue={amount}
                     onChangeText={setAmount}
                     keyboardType="numeric"
                     style={styles.input}

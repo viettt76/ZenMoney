@@ -36,7 +36,7 @@ export default function RootLayout() {
           <SafeAreaView style={{ flex: 1 }}>
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="add-transaction" options={{ presentation: 'modal', title: t('add_transaction') }} />
+              <Stack.Screen name="add-transaction" options={{ title: t('add_transaction') }} />
               <Stack.Screen name="history" options={{ title: t('transaction_history') }} />
               <Stack.Screen name="categories" options={{ title: t('category_management') }} />
               <Stack.Screen name="recurring" options={{ title: t('recurring_transactions') }} />

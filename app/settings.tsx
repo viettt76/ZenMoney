@@ -3,8 +3,8 @@ import BackupService, { ParsedBackup } from '@/services/BackupService';
 import { Stack } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Dialog, Divider, List, Portal, RadioButton, Text } from 'react-native-paper';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Divider, List, RadioButton, Text } from 'react-native-paper';
 
 export default function SettingsScreen() {
     const { language, currency, setLanguage, setCurrency } = useSettings();
@@ -173,12 +173,19 @@ export default function SettingsScreen() {
                 </List.Section>
             </ScrollView>
 
-            <Portal>
-                {/* Confirmation Dialog for Restore */}
-                <Dialog visible={confirmDialogVisible} onDismiss={() => setConfirmDialogVisible(false)}>
-                    <Dialog.Title>{t('import_confirm_title')}</Dialog.Title>
-                    <Dialog.Content>
-                        <Text variant="bodyMedium">
+            {/* Confirmation Dialog for Restore */}
+            <Modal
+                visible={confirmDialogVisible}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={() => setConfirmDialogVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setConfirmDialogVisible(false)} />
+                    <View style={styles.dialogContainer}>
+                        <Text style={styles.dialogTitle}>{t('import_confirm_title')}</Text>
+                        <Text variant="bodyMedium" style={styles.dialogMessage}>
                             {t('import_confirm_msg', {
                                 categories: pendingBackup?.counts.categories ?? 0,
                                 transactions: pendingBackup?.counts.transactions ?? 0,
@@ -190,26 +197,41 @@ export default function SettingsScreen() {
                                 {pendingBackup.fileName}
                             </Text>
                         )}
-                    </Dialog.Content>
-                    <Dialog.Actions>
-                        <Button onPress={() => setConfirmDialogVisible(false)}>{t('cancel')}</Button>
-                        <Button textColor="#D32F2F" onPress={executeRestore}>{t('restore')}</Button>
-                    </Dialog.Actions>
-                </Dialog>
+                        <View style={styles.dialogActions}>
+                            <Button onPress={() => setConfirmDialogVisible(false)}>{t('cancel')}</Button>
+                            <Button textColor="#D32F2F" onPress={executeRestore}>{t('restore')}</Button>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
 
-                {/* Status / Alert Result Dialog */}
-                <Dialog visible={resultDialog.visible} onDismiss={() => setResultDialog(prev => ({ ...prev, visible: false }))}>
-                    <Dialog.Title>{resultDialog.title}</Dialog.Title>
-                    <Dialog.Content>
-                        <Text variant="bodyMedium" style={resultDialog.isError ? styles.errorText : undefined}>
+            {/* Status / Alert Result Dialog */}
+            <Modal
+                visible={resultDialog.visible}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={() => setResultDialog(prev => ({ ...prev, visible: false }))}
+            >
+                <View style={styles.modalOverlay}>
+                    <Pressable
+                        style={StyleSheet.absoluteFill}
+                        onPress={() => setResultDialog(prev => ({ ...prev, visible: false }))}
+                    />
+                    <View style={styles.dialogContainer}>
+                        <Text style={styles.dialogTitle}>{resultDialog.title}</Text>
+                        <Text
+                            variant="bodyMedium"
+                            style={[styles.dialogMessage, resultDialog.isError ? styles.errorText : undefined]}
+                        >
                             {resultDialog.message}
                         </Text>
-                    </Dialog.Content>
-                    <Dialog.Actions>
-                        <Button onPress={() => setResultDialog(prev => ({ ...prev, visible: false }))}>{t('ok')}</Button>
-                    </Dialog.Actions>
-                </Dialog>
-            </Portal>
+                        <View style={styles.dialogActions}>
+                            <Button onPress={() => setResultDialog(prev => ({ ...prev, visible: false }))}>{t('ok')}</Button>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -229,5 +251,36 @@ const styles = StyleSheet.create({
     },
     errorText: {
         color: '#D32F2F',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    dialogContainer: {
+        width: '100%',
+        maxWidth: 420,
+        backgroundColor: '#fff',
+        borderRadius: 16,
+        padding: 20,
+        elevation: 5,
+    },
+    dialogTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#212121',
+        marginBottom: 12,
+    },
+    dialogMessage: {
+        color: '#424242',
+        lineHeight: 20,
+    },
+    dialogActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        marginTop: 16,
+        gap: 8,
     },
 });
