@@ -2,7 +2,8 @@ import CategoryPicker from '@/components/CategoryPicker';
 import { useSettings } from '@/context/SettingsContext';
 import RecurringService from '@/services/RecurringService';
 import TransactionService from '@/services/TransactionService';
-import { Category } from '@/types';
+import { Category, PaymentMethod, TransactionType } from '@/types';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { formatLocalDate } from '@/utils/date';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -19,8 +20,9 @@ export default function AddTransactionScreen() {
 
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
-    const [type, setType] = useState('expense'); // 'income' or 'expense'
-    const [paymentMethod, setPaymentMethod] = useState<'cash' | 'e-wallet'>('e-wallet');
+    const [type, setType] = useState<TransactionType>('expense');
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('e-wallet');
+    const requiresCategory = type === 'income' || type === 'expense';
 
     // Core date state (ISO YYYY-MM-DD)
     const [date, setDate] = useState(formatLocalDate(new Date()));
@@ -172,7 +174,7 @@ export default function AddTransactionScreen() {
     };
 
     const handleSaveTransaction = async (numAmount: number) => {
-        if (type !== 'transfer' && !selectedCategory) {
+        if (requiresCategory && !selectedCategory) {
             setLoading(false);
             isSubmittingRef.current = false;
             return;
@@ -184,10 +186,11 @@ export default function AddTransactionScreen() {
                 await TransactionService.updateTransaction(
                     Number(id),
                     numAmount,
-                    selectedCategory?.id || null,
+                    requiresCategory ? (selectedCategory?.id || null) : null,
                     date,
                     note,
-                    paymentMethod
+                    paymentMethod,
+                    type
                 );
             } else if (recurringId) {
                 // Update recurring transaction
@@ -218,14 +221,14 @@ export default function AddTransactionScreen() {
                     if (type === 'transfer') {
                         await TransactionService.addTransfer(
                             numAmount,
-                            paymentMethod,
+                            paymentMethod === 'cash' ? 'cash' : 'e-wallet',
                             date,
                             note
                         );
                     } else {
                         await TransactionService.addTransaction(
                             numAmount,
-                            selectedCategory!.id,
+                            requiresCategory ? selectedCategory!.id : null,
                             date,
                             note,
                             type,
@@ -276,7 +279,7 @@ export default function AddTransactionScreen() {
             return;
         }
 
-        if (!amount || (type !== 'transfer' && !selectedCategory)) {
+        if (!amount || (requiresCategory && !selectedCategory)) {
             return;
         }
 
@@ -383,29 +386,57 @@ export default function AddTransactionScreen() {
                     showsVerticalScrollIndicator={false}
                 >
 
-                <SegmentedButtons
-                    value={type}
-                    onValueChange={(val) => {
-                        // Logic: Save current category -> Switch Type -> Restore old category for new type
-                        let oldType = type;
-                        setType(val);
-                        if (val !== 'transfer') {
-                            if (oldType === 'income') {
-                                setLastIncomeCategory(selectedCategory);
-                                setSelectedCategory(lastExpenseCategory);
-                            } else {
-                                setLastExpenseCategory(selectedCategory);
-                                setSelectedCategory(lastIncomeCategory);
-                            }
-                        }
-                    }}
-                    buttons={[
-                        { value: 'expense', label: t('expense'), icon: 'arrow-down-bold-circle-outline', style: { backgroundColor: type === 'expense' ? '#ffebee' : undefined } },
-                        { value: 'income', label: t('income'), icon: 'arrow-up-bold-circle-outline', style: { backgroundColor: type === 'income' ? '#e8f5e9' : undefined } },
-                        { value: 'transfer', label: t('transfer'), icon: 'swap-horizontal', style: { backgroundColor: type === 'transfer' ? '#e3f2fd' : undefined } },
-                    ]}
-                    style={styles.segmentedButton}
-                />
+                <View style={styles.typeGrid}>
+                    {(
+                        [
+                            { value: 'expense', label: t('expense'), icon: 'arrow-down-bold-circle-outline', activeBg: '#ffebee', activeColor: '#c62828' },
+                            { value: 'income', label: t('income'), icon: 'arrow-up-bold-circle-outline', activeBg: '#e8f5e9', activeColor: '#2e7d32' },
+                            { value: 'transfer', label: t('transfer'), icon: 'swap-horizontal', activeBg: '#e3f2fd', activeColor: '#1565c0' },
+                            { value: 'loan', label: t('loan'), icon: 'hand-coin-outline', activeBg: '#fff3e0', activeColor: '#ef6c00' },
+                            { value: 'repayment', label: t('repayment'), icon: 'cash-plus', activeBg: '#e0f2f1', activeColor: '#00695c' },
+                        ] as const
+                    ).map((opt) => {
+                        const isSelected = type === opt.value;
+                        return (
+                            <TouchableOpacity
+                                key={opt.value}
+                                style={[
+                                    styles.typeChip,
+                                    isSelected && { backgroundColor: opt.activeBg, borderColor: opt.activeColor },
+                                ]}
+                                onPress={() => {
+                                    const oldType = type;
+                                    const nextType = opt.value;
+                                    setType(nextType);
+                                    if (nextType !== 'expense' && paymentMethod === 'credit_card') {
+                                        setPaymentMethod('e-wallet');
+                                    }
+                                    if (nextType !== 'income' && nextType !== 'expense') {
+                                        setIsRecurring(false);
+                                    } else {
+                                        if (oldType === 'income') {
+                                            setLastIncomeCategory(selectedCategory);
+                                            setSelectedCategory(lastExpenseCategory);
+                                        } else if (oldType === 'expense') {
+                                            setLastExpenseCategory(selectedCategory);
+                                            setSelectedCategory(lastIncomeCategory);
+                                        }
+                                    }
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <MaterialCommunityIcons
+                                    name={opt.icon}
+                                    size={18}
+                                    color={isSelected ? opt.activeColor : '#666'}
+                                />
+                                <Text style={[styles.typeChipText, isSelected && { color: opt.activeColor, fontWeight: '600' }]}>
+                                    {opt.label}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
 
                 <TextInput
                     key={`amount-${id || recurringId || 'new'}`}
@@ -418,7 +449,7 @@ export default function AddTransactionScreen() {
                     left={<TextInput.Affix text={currency === 'VND' ? '₫' : '$'} />}
                 />
 
-                {type !== 'transfer' && (
+                {requiresCategory && (
                     <TouchableOpacity onPress={() => setShowCategoryPicker(true)} activeOpacity={0.7}>
                         <View pointerEvents="none">
                             <TextInput
@@ -441,11 +472,19 @@ export default function AddTransactionScreen() {
                     </Text>
                     <SegmentedButtons
                         value={paymentMethod}
-                        onValueChange={(val) => setPaymentMethod(val as any)}
-                        buttons={[
-                            { value: 'e-wallet', label: t('e_wallet'), icon: 'wallet-outline' },
-                            { value: 'cash', label: t('cash'), icon: 'cash' },
-                        ]}
+                        onValueChange={(val) => setPaymentMethod(val as PaymentMethod)}
+                        buttons={
+                            type === 'expense'
+                                ? [
+                                    { value: 'e-wallet', label: t('e_wallet'), icon: 'wallet-outline' },
+                                    { value: 'cash', label: t('cash'), icon: 'cash' },
+                                    { value: 'credit_card', label: t('credit_card'), icon: 'credit-card-outline' },
+                                ]
+                                : [
+                                    { value: 'e-wallet', label: t('e_wallet'), icon: 'wallet-outline' },
+                                    { value: 'cash', label: t('cash'), icon: 'cash' },
+                                ]
+                        }
                     />
                     {type === 'transfer' && (
                         <View style={{ marginTop: 12, alignItems: 'center' }}>
@@ -496,7 +535,7 @@ export default function AddTransactionScreen() {
                         <Text style={styles.switchLabel}>{t('active')}</Text>
                         <Switch value={isActive} onValueChange={setIsActive} color="#4CAF50" />
                     </View>
-                ) : !id && isRecurringParam !== 'true' ? (
+                ) : !id && isRecurringParam !== 'true' && requiresCategory ? (
                     <View style={styles.switchContainer}>
                         <Text style={styles.switchLabel}>{t('recurring_question')}</Text>
                         <Switch
@@ -529,7 +568,7 @@ export default function AddTransactionScreen() {
                     onPress={onSave}
                     style={styles.saveButton}
                     loading={loading}
-                    disabled={loading || !amount || (type !== 'transfer' && !selectedCategory)}
+                    disabled={loading || !amount || (requiresCategory && !selectedCategory)}
                 >
                     {t('save')}
                 </Button>
@@ -557,6 +596,27 @@ const styles = StyleSheet.create({
     },
     segmentedButton: {
         marginBottom: 20,
+    },
+    typeGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginBottom: 20,
+    },
+    typeChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: '#E0E0E0',
+        backgroundColor: '#FAFAFA',
+    },
+    typeChipText: {
+        fontSize: 13,
+        color: '#424242',
     },
     input: {
         marginBottom: 16,

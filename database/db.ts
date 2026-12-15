@@ -48,7 +48,7 @@ export const initDatabase = async () => {
         category_id INTEGER,
         date TEXT NOT NULL,
         note TEXT,
-        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer')),
+        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment')),
         payment_method TEXT DEFAULT 'e-wallet',
         balance_cash REAL DEFAULT 0,
         balance_e_wallet REAL DEFAULT 0,
@@ -83,7 +83,7 @@ export const initDatabase = async () => {
                         category_id INTEGER,
                         date TEXT NOT NULL,
                         note TEXT,
-                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer')),
+                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment')),
                         payment_method TEXT DEFAULT 'e-wallet',
                         balance_cash REAL DEFAULT 0,
                         balance_e_wallet REAL DEFAULT 0,
@@ -108,6 +108,39 @@ export const initDatabase = async () => {
             }
         } catch (e) {
             console.error("Migration error:", e);
+        }
+
+        // Migration: Expand transactions.type CHECK constraint to include 'loan' and 'repayment'
+        try {
+            const schemaRow = await getFirstRow("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'transactions'");
+            const tableSql: string = schemaRow?.sql || '';
+            if (tableSql && !tableSql.includes("'loan'")) {
+                await db.execAsync("ALTER TABLE transactions RENAME TO transactions_old_loan_mig");
+                await db.execAsync(`
+                    CREATE TABLE transactions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        amount REAL NOT NULL,
+                        category_id INTEGER,
+                        date TEXT NOT NULL,
+                        note TEXT,
+                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment')),
+                        payment_method TEXT DEFAULT 'e-wallet',
+                        balance_cash REAL DEFAULT 0,
+                        balance_e_wallet REAL DEFAULT 0,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (category_id) REFERENCES categories (id)
+                    )
+                `);
+                await db.execAsync(`
+                    INSERT INTO transactions (id, amount, category_id, date, note, type, payment_method, balance_cash, balance_e_wallet, created_at, updated_at)
+                    SELECT id, amount, category_id, date, note, type, payment_method, balance_cash, balance_e_wallet, created_at, updated_at
+                    FROM transactions_old_loan_mig
+                `);
+                await db.execAsync("DROP TABLE transactions_old_loan_mig");
+            }
+        } catch (e) {
+            console.error("Loan type migration error:", e);
         }
 
         // Create recurring_transactions table

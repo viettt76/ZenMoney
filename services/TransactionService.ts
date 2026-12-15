@@ -101,16 +101,17 @@ class TransactionService {
     }
 
     // Update transaction
-    async updateTransaction(id: number, amount: number, categoryId: number | null, date: string, note: string, paymentMethod: string = 'e-wallet'): Promise<boolean> {
+    async updateTransaction(id: number, amount: number, categoryId: number | null, date: string, note: string, paymentMethod: string = 'e-wallet', txType?: string): Promise<boolean> {
         try {
-            let type = 'expense';
-            if (categoryId) {
-                const result = await getFirstRow('SELECT type FROM categories WHERE id = ?', [categoryId]);
-                type = result ? result.type : 'expense';
-            } else {
-                // If no category, might be a transfer
-                const tx = await this.getTransactionById(id);
-                type = tx?.type || 'expense';
+            let type = txType;
+            if (!type) {
+                if (categoryId) {
+                    const result = await getFirstRow('SELECT type FROM categories WHERE id = ?', [categoryId]);
+                    type = result ? result.type : 'expense';
+                } else {
+                    const tx = await this.getTransactionById(id);
+                    type = tx?.type || 'expense';
+                }
             }
 
             await executeQuery(
@@ -260,16 +261,16 @@ class TransactionService {
         }
     }
 
-    // Get total balance (all time)
+    // Get total balance (all time, excluding credit card)
     async getTotalBalance(): Promise<number> {
         try {
-            const income = await getFirstRow(
-                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE type = 'income'"
+            const inflow = await getFirstRow(
+                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE type IN ('income', 'repayment')"
             );
-            const expense = await getFirstRow(
-                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE type = 'expense'"
+            const outflow = await getFirstRow(
+                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE (type = 'expense' AND COALESCE(payment_method, 'e-wallet') != 'credit_card') OR type = 'loan'"
             );
-            return income.total - expense.total;
+            return inflow.total - outflow.total;
         } catch (error) {
             console.error('Error getting total balance:', error);
             throw error;
@@ -277,7 +278,7 @@ class TransactionService {
     }
 
     // Get balance broken down by payment method
-    async getBalanceByPaymentMethod(): Promise<{ cash: number; eWallet: number }> {
+    async getBalanceByPaymentMethod(): Promise<{ cash: number; eWallet: number; creditCard: number; loanOutstanding: number }> {
         try {
             const rows = await getAllRows(
                 `SELECT type, payment_method, SUM(amount) as total 
@@ -287,6 +288,8 @@ class TransactionService {
 
             let cash = 0;
             let eWallet = 0;
+            let creditCard = 0;
+            let loanOutstanding = 0;
 
             rows.forEach((row: any) => {
                 const amount = row.total;
@@ -294,24 +297,69 @@ class TransactionService {
 
                 if (row.type === 'income') {
                     if (method === 'cash') cash += amount;
-                    else eWallet += amount;
+                    else if (method === 'e-wallet') eWallet += amount;
+                    else if (method === 'credit_card') creditCard += amount;
                 } else if (row.type === 'expense') {
                     if (method === 'cash') cash -= amount;
-                    else eWallet -= amount;
+                    else if (method === 'e-wallet') eWallet -= amount;
+                    else if (method === 'credit_card') creditCard -= amount;
+                } else if (row.type === 'loan') {
+                    if (method === 'cash') cash -= amount;
+                    else if (method === 'e-wallet') eWallet -= amount;
+                    loanOutstanding += amount;
+                } else if (row.type === 'repayment') {
+                    if (method === 'cash') cash += amount;
+                    else if (method === 'e-wallet') eWallet += amount;
+                    loanOutstanding -= amount;
                 } else if (row.type === 'transfer') {
                     if (method === 'cash') {
                         cash -= amount;
                         eWallet += amount;
-                    } else {
+                    } else if (method === 'e-wallet') {
                         eWallet -= amount;
                         cash += amount;
                     }
                 }
             });
 
-            return { cash, eWallet };
+            return { cash, eWallet, creditCard, loanOutstanding };
         } catch (error) {
             console.error('Error getting balance by payment method:', error);
+            throw error;
+        }
+    }
+
+    // Get all unsettled credit card expense transactions
+    async getCreditCardTransactions(): Promise<Transaction[]> {
+        try {
+            const transactions = await getAllRows(
+                `SELECT t.*, c.name as category_name, c.color as category_color, c.icon as category_icon
+         FROM transactions t
+         LEFT JOIN categories c ON t.category_id = c.id
+         WHERE t.payment_method = 'credit_card' AND t.type = 'expense'
+         ORDER BY t.date DESC, t.created_at DESC`
+            );
+            return transactions as Transaction[];
+        } catch (error) {
+            console.error('Error getting credit card transactions:', error);
+            throw error;
+        }
+    }
+
+    // Convert selected credit card transactions to e-wallet and recalculate balances
+    async settleCreditCardTransactions(ids: number[]): Promise<void> {
+        if (!ids || ids.length === 0) return;
+        try {
+            const placeholders = ids.map(() => '?').join(', ');
+            await executeQuery(
+                `UPDATE transactions
+                 SET payment_method = 'e-wallet', updated_at = CURRENT_TIMESTAMP
+                 WHERE id IN (${placeholders}) AND payment_method = 'credit_card'`,
+                ids
+            );
+            await this.recalculateBalances();
+        } catch (error) {
+            console.error('Error settling credit card transactions:', error);
             throw error;
         }
     }
@@ -330,17 +378,17 @@ class TransactionService {
                 const amount = tx.amount;
                 const method = tx.payment_method || 'e-wallet';
 
-                if (tx.type === 'income') {
+                if (tx.type === 'income' || tx.type === 'repayment') {
                     if (method === 'cash') currentCash += amount;
-                    else currentEWallet += amount;
-                } else if (tx.type === 'expense') {
+                    else if (method === 'e-wallet') currentEWallet += amount;
+                } else if (tx.type === 'expense' || tx.type === 'loan') {
                     if (method === 'cash') currentCash -= amount;
-                    else currentEWallet -= amount;
+                    else if (method === 'e-wallet') currentEWallet -= amount;
                 } else if (tx.type === 'transfer') {
                     if (method === 'cash') {
                         currentCash -= amount;
                         currentEWallet += amount;
-                    } else {
+                    } else if (method === 'e-wallet') {
                         currentEWallet -= amount;
                         currentCash += amount;
                     }

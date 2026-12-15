@@ -1,11 +1,14 @@
+export type PaymentMethod = 'cash' | 'e-wallet' | 'credit_card';
+export type TransactionType = 'income' | 'expense' | 'transfer' | 'loan' | 'repayment';
+
 export interface Transaction {
     id: number;
     amount: number;
     category_id?: number | null;
     date: string; // ISO YYYY-MM-DD
     note: string;
-    type: 'income' | 'expense' | 'transfer';
-    payment_method?: 'cash' | 'e-wallet';
+    type: TransactionType;
+    payment_method?: PaymentMethod;
     balance_cash?: number;
     balance_e_wallet?: number;
     created_at?: string;
