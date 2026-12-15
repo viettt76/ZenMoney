@@ -22,7 +22,7 @@ const HomeScreen = () => {
     const [totalBalance, setTotalBalance] = useState(0);
     const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([]);
     const [refreshing, setRefreshing] = useState(false);
-    const [balanceBreakdown, setBalanceBreakdown] = useState({ cash: 0, eWallet: 0 });
+    const [balanceBreakdown, setBalanceBreakdown] = useState({ cash: 0, eWallet: 0, creditCard: 0, loanOutstanding: 0 });
     const [visible, setVisible] = useState(false);
 
     const loadData = React.useCallback(async () => {
@@ -141,6 +141,24 @@ const HomeScreen = () => {
                             >
                                 {formatMoney(totalBalance)}
                             </Text>
+                            {balanceBreakdown.creditCard < 0 && (
+                                <View style={styles.creditCardRow}>
+                                    <View>
+                                        <Text style={styles.creditCardLabel}>{t('credit_card_spent')}</Text>
+                                        <Text style={styles.creditCardAmount}>
+                                            {formatMoney(balanceBreakdown.creditCard)}
+                                        </Text>
+                                    </View>
+                                    <Button
+                                        mode="outlined"
+                                        compact
+                                        icon="credit-card-check-outline"
+                                        onPress={() => router.push('/settle-credit-card' as any)}
+                                    >
+                                        {t('settle_credit_card')}
+                                    </Button>
+                                </View>
+                            )}
                         </View>
                     </Card.Content>
                 </Card>
@@ -166,6 +184,18 @@ const HomeScreen = () => {
                                 <Text style={styles.breakdownLabel}>{t('e_wallet')}</Text>
                                 <Text style={[styles.breakdownAmount, { color: balanceBreakdown.eWallet >= 0 ? '#4CAF50' : '#F44336' }]}>
                                     {formatMoney(balanceBreakdown.eWallet)}
+                                </Text>
+                            </View>
+                            <View style={styles.breakdownItem}>
+                                <Text style={styles.breakdownLabel}>{t('credit_card_spent')}</Text>
+                                <Text style={[styles.breakdownAmount, { color: balanceBreakdown.creditCard < 0 ? '#F44336' : '#757575' }]}>
+                                    {formatMoney(balanceBreakdown.creditCard)}
+                                </Text>
+                            </View>
+                            <View style={styles.breakdownItem}>
+                                <Text style={styles.breakdownLabel}>{t('loan_outstanding')}</Text>
+                                <Text style={[styles.breakdownAmount, { color: balanceBreakdown.loanOutstanding > 0 ? '#FF9800' : '#757575' }]}>
+                                    {formatMoney(balanceBreakdown.loanOutstanding)}
                                 </Text>
                             </View>
                             <Button onPress={() => setVisible(false)} style={{ marginTop: 16 }}>
@@ -276,6 +306,25 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         marginBottom: 4,
+    },
+    creditCardRow: {
+        marginTop: 12,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#EEEEEE',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    creditCardLabel: {
+        fontSize: 12,
+        color: '#757575',
+    },
+    creditCardAmount: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: '#F44336',
+        marginTop: 2,
     },
     modalOverlay: {
         flex: 1,

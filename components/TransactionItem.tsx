@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 
 import { useSettings } from '@/context/SettingsContext';
 import { Transaction } from '@/types';
+import { useTranslation } from 'react-i18next';
 
 interface TransactionItemProps {
     transaction: Transaction;
@@ -14,7 +15,46 @@ interface TransactionItemProps {
 const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
     const isIncome = transaction.type === 'income';
     const isTransfer = transaction.type === 'transfer';
-    const { formatMoney, language, currency } = useSettings();
+    const isLoan = transaction.type === 'loan';
+    const isRepayment = transaction.type === 'repayment';
+    const { formatMoney, language } = useSettings();
+    const { t } = useTranslation();
+
+    const iconName = isTransfer
+        ? 'swap-horizontal'
+        : isLoan
+            ? 'hand-coin-outline'
+            : isRepayment
+                ? 'cash-plus'
+                : (transaction.category_icon as any);
+
+    const accentColor = isTransfer
+        ? '#2196F3'
+        : isLoan
+            ? '#FF9800'
+            : isRepayment
+                ? '#009688'
+                : transaction.category_color || '#6200ee';
+
+    const titleText = isTransfer
+        ? t('transfer')
+        : isLoan
+            ? t('loan')
+            : isRepayment
+                ? t('repayment')
+                : transaction.category_name;
+
+    const amountColor = isTransfer
+        ? '#2196F3'
+        : isLoan
+            ? '#FF9800'
+            : isRepayment
+                ? '#009688'
+                : isIncome
+                    ? '#4CAF50'
+                    : '#F44336';
+
+    const amountPrefix = isTransfer ? '' : isIncome || isRepayment ? '+' : '-';
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
@@ -35,23 +75,29 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
                 <View
                     style={[
                         styles.iconContainer,
-                        { backgroundColor: transaction.category_color + '20' }
+                        { backgroundColor: accentColor + '20' }
                     ]}
                 >
                     <MaterialCommunityIcons
-                        name={isTransfer ? 'swap-horizontal' : (transaction.category_icon as any)}
+                        name={iconName}
                         size={24}
-                        color={isTransfer ? '#2196F3' : transaction.category_color}
+                        color={accentColor}
                     />
                 </View>
 
                 <View style={styles.infoContainer}>
                     <Text style={styles.categoryName}>
-                        {isTransfer ? 'Chuyển tiền' : transaction.category_name}
+                        {titleText}
                     </Text>
                     <View style={styles.row}>
                         <MaterialCommunityIcons
-                            name={transaction.payment_method === 'cash' ? 'cash' : 'wallet-outline'}
+                            name={
+                                transaction.payment_method === 'cash'
+                                    ? 'cash'
+                                    : transaction.payment_method === 'credit_card'
+                                        ? 'credit-card-outline'
+                                        : 'wallet-outline'
+                            }
                             size={12}
                             color="#757575"
                             style={{ marginRight: 4 }}
@@ -68,10 +114,10 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
                 <Text
                     style={[
                         styles.amount,
-                        { color: isTransfer ? '#2196F3' : (isIncome ? '#4CAF50' : '#F44336') }
+                        { color: amountColor }
                     ]}
                 >
-                    {isTransfer ? '' : (isIncome ? '+' : '-')}{formatMoney(transaction.amount)}
+                    {amountPrefix}{formatMoney(transaction.amount)}
                 </Text>
                 <View style={styles.balanceContainer}>
                     <Text style={styles.balanceText}>

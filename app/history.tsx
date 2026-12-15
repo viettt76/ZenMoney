@@ -84,7 +84,7 @@ export default function HistoryScreen() {
             if (startDate) filters.startDate = startDate;
             if (endDate) filters.endDate = endDate;
             if (type !== 'all') filters.type = type;
-            if (type !== 'transfer' && selectedCategoryIds.length > 0) {
+            if (type !== 'transfer' && type !== 'loan' && type !== 'repayment' && selectedCategoryIds.length > 0) {
                 filters.categoryIds = selectedCategoryIds;
             }
             if (paymentMethod !== 'all') filters.paymentMethod = paymentMethod;
@@ -154,13 +154,14 @@ export default function HistoryScreen() {
         setEndDate(draftEndDate);
         setType(draftType);
         setPaymentMethod(draftPaymentMethod);
-        setSelectedCategoryIds(draftType === 'transfer' ? [] : draftCategoryIds);
+        const hideCategory = draftType === 'transfer' || draftType === 'loan' || draftType === 'repayment';
+        setSelectedCategoryIds(hideCategory ? [] : draftCategoryIds);
         closeFilterModal();
     };
 
     const handleDraftTypeChange = (nextType: string) => {
         setDraftType(nextType);
-        if (nextType === 'transfer') {
+        if (nextType === 'transfer' || nextType === 'loan' || nextType === 'repayment') {
             setDraftCategoryIds([]);
         } else if (nextType === 'income' || nextType === 'expense') {
             const validIds = new Set(categories.filter((c) => c.type === nextType).map((c) => c.id));
@@ -217,12 +218,15 @@ export default function HistoryScreen() {
         { value: 'income', label: t('income') },
         { value: 'expense', label: t('expense') },
         { value: 'transfer', label: t('transfer') },
+        { value: 'loan', label: t('loan') },
+        { value: 'repayment', label: t('repayment') },
     ];
 
     const paymentMethodOptions = [
         { value: 'all', label: t('all') },
         { value: 'cash', label: t('cash') },
         { value: 'e-wallet', label: t('e_wallet') },
+        { value: 'credit_card', label: t('credit_card') },
     ];
 
     return (
@@ -392,7 +396,7 @@ export default function HistoryScreen() {
                                 })}
                             </View>
 
-                            {draftType !== 'transfer' && (
+                            {draftType !== 'transfer' && draftType !== 'loan' && draftType !== 'repayment' && (
                                 <View style={styles.categorySection}>
                                     <View style={styles.categoryHeader}>
                                         <Text style={[styles.label, { marginBottom: 0 }]}>{t('category')}</Text>

@@ -41,6 +41,7 @@ export default function RootLayout() {
               <Stack.Screen name="categories" options={{ title: t('category_management') }} />
               <Stack.Screen name="recurring" options={{ title: t('recurring_transactions') }} />
               <Stack.Screen name="settings" options={{ title: t('settings') }} />
+              <Stack.Screen name="settle-credit-card" options={{ title: t('settle_credit_card_title') }} />
             </Stack>
           </SafeAreaView>
           <StatusBar style="auto" />
