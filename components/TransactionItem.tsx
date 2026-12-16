@@ -17,6 +17,8 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
     const isTransfer = transaction.type === 'transfer';
     const isLoan = transaction.type === 'loan';
     const isRepayment = transaction.type === 'repayment';
+    const isBorrow = transaction.type === 'borrow';
+    const isDebtRepayment = transaction.type === 'debt_repayment';
     const { formatMoney, language } = useSettings();
     const { t } = useTranslation();
 
@@ -26,7 +28,11 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
             ? 'hand-coin-outline'
             : isRepayment
                 ? 'cash-plus'
-                : (transaction.category_icon as any);
+                : isBorrow
+                    ? 'bank-transfer-in'
+                    : isDebtRepayment
+                        ? 'bank-transfer-out'
+                        : (transaction.category_icon as any);
 
     const accentColor = isTransfer
         ? '#2196F3'
@@ -34,7 +40,11 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
             ? '#FF9800'
             : isRepayment
                 ? '#009688'
-                : transaction.category_color || '#6200ee';
+                : isBorrow
+                    ? '#5E35B1'
+                    : isDebtRepayment
+                        ? '#D84315'
+                        : transaction.category_color || '#6200ee';
 
     const titleText = isTransfer
         ? t('transfer')
@@ -42,7 +52,11 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
             ? t('loan')
             : isRepayment
                 ? t('repayment')
-                : transaction.category_name;
+                : isBorrow
+                    ? t('borrow')
+                    : isDebtRepayment
+                        ? t('debt_repayment')
+                        : transaction.category_name;
 
     const amountColor = isTransfer
         ? '#2196F3'
@@ -50,11 +64,15 @@ const TransactionItem = ({ transaction, onPress }: TransactionItemProps) => {
             ? '#FF9800'
             : isRepayment
                 ? '#009688'
-                : isIncome
-                    ? '#4CAF50'
-                    : '#F44336';
+                : isBorrow
+                    ? '#5E35B1'
+                    : isDebtRepayment
+                        ? '#D84315'
+                        : isIncome
+                            ? '#4CAF50'
+                            : '#F44336';
 
-    const amountPrefix = isTransfer ? '' : isIncome || isRepayment ? '+' : '-';
+    const amountPrefix = isTransfer ? '' : isIncome || isRepayment || isBorrow ? '+' : '-';
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);

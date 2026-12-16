@@ -9,7 +9,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ActivityIndicator, Button, IconButton, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
 
 export default function AddTransactionScreen() {
@@ -31,6 +31,7 @@ export default function AddTransactionScreen() {
 
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+    const [showOtherTypesModal, setShowOtherTypesModal] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
     const [isActive, setIsActive] = useState(true);
     const [loading, setLoading] = useState(false);
@@ -386,14 +387,11 @@ export default function AddTransactionScreen() {
                     showsVerticalScrollIndicator={false}
                 >
 
-                <View style={styles.typeGrid}>
+                <View style={styles.typeRow}>
                     {(
                         [
                             { value: 'expense', label: t('expense'), icon: 'arrow-down-bold-circle-outline', activeBg: '#ffebee', activeColor: '#c62828' },
                             { value: 'income', label: t('income'), icon: 'arrow-up-bold-circle-outline', activeBg: '#e8f5e9', activeColor: '#2e7d32' },
-                            { value: 'transfer', label: t('transfer'), icon: 'swap-horizontal', activeBg: '#e3f2fd', activeColor: '#1565c0' },
-                            { value: 'loan', label: t('loan'), icon: 'hand-coin-outline', activeBg: '#fff3e0', activeColor: '#ef6c00' },
-                            { value: 'repayment', label: t('repayment'), icon: 'cash-plus', activeBg: '#e0f2f1', activeColor: '#00695c' },
                         ] as const
                     ).map((opt) => {
                         const isSelected = type === opt.value;
@@ -401,7 +399,7 @@ export default function AddTransactionScreen() {
                             <TouchableOpacity
                                 key={opt.value}
                                 style={[
-                                    styles.typeChip,
+                                    styles.typeButton,
                                     isSelected && { backgroundColor: opt.activeBg, borderColor: opt.activeColor },
                                 ]}
                                 onPress={() => {
@@ -411,31 +409,71 @@ export default function AddTransactionScreen() {
                                     if (nextType !== 'expense' && paymentMethod === 'credit_card') {
                                         setPaymentMethod('e-wallet');
                                     }
-                                    if (nextType !== 'income' && nextType !== 'expense') {
-                                        setIsRecurring(false);
-                                    } else {
-                                        if (oldType === 'income') {
-                                            setLastIncomeCategory(selectedCategory);
-                                            setSelectedCategory(lastExpenseCategory);
-                                        } else if (oldType === 'expense') {
-                                            setLastExpenseCategory(selectedCategory);
-                                            setSelectedCategory(lastIncomeCategory);
-                                        }
+                                    if (oldType === 'income' && nextType === 'expense') {
+                                        setLastIncomeCategory(selectedCategory);
+                                        setSelectedCategory(lastExpenseCategory);
+                                    } else if (oldType === 'expense' && nextType === 'income') {
+                                        setLastExpenseCategory(selectedCategory);
+                                        setSelectedCategory(lastIncomeCategory);
                                     }
                                 }}
                                 activeOpacity={0.7}
                             >
                                 <MaterialCommunityIcons
                                     name={opt.icon}
-                                    size={18}
+                                    size={16}
                                     color={isSelected ? opt.activeColor : '#666'}
                                 />
-                                <Text style={[styles.typeChipText, isSelected && { color: opt.activeColor, fontWeight: '600' }]}>
+                                <Text
+                                    style={[styles.typeButtonText, isSelected && { color: opt.activeColor, fontWeight: '600' }]}
+                                    numberOfLines={1}
+                                >
                                     {opt.label}
                                 </Text>
                             </TouchableOpacity>
                         );
                     })}
+
+                    {(() => {
+                        const secondaryTypes = [
+                            { value: 'transfer', label: t('transfer'), icon: 'swap-horizontal', activeBg: '#e3f2fd', activeColor: '#1565c0' },
+                            { value: 'loan', label: t('loan'), icon: 'hand-coin-outline', activeBg: '#fff3e0', activeColor: '#ef6c00' },
+                            { value: 'repayment', label: t('repayment'), icon: 'cash-plus', activeBg: '#e0f2f1', activeColor: '#00695c' },
+                            { value: 'borrow', label: t('borrow'), icon: 'bank-transfer-in', activeBg: '#ede7f6', activeColor: '#5e35b1' },
+                            { value: 'debt_repayment', label: t('debt_repayment'), icon: 'bank-transfer-out', activeBg: '#fbe9e7', activeColor: '#d84315' },
+                        ] as const;
+                        const activeSecondary = secondaryTypes.find((opt) => opt.value === type);
+                        return (
+                            <TouchableOpacity
+                                style={[
+                                    styles.typeButton,
+                                    activeSecondary && { backgroundColor: activeSecondary.activeBg, borderColor: activeSecondary.activeColor },
+                                ]}
+                                onPress={() => setShowOtherTypesModal(true)}
+                                activeOpacity={0.7}
+                            >
+                                <MaterialCommunityIcons
+                                    name={activeSecondary ? activeSecondary.icon : 'dots-horizontal-circle-outline'}
+                                    size={16}
+                                    color={activeSecondary ? activeSecondary.activeColor : '#666'}
+                                />
+                                <Text
+                                    style={[
+                                        styles.typeButtonText,
+                                        activeSecondary && { color: activeSecondary.activeColor, fontWeight: '600' },
+                                    ]}
+                                    numberOfLines={1}
+                                >
+                                    {activeSecondary ? activeSecondary.label : t('other_types')}
+                                </Text>
+                                <MaterialCommunityIcons
+                                    name="chevron-down"
+                                    size={14}
+                                    color={activeSecondary ? activeSecondary.activeColor : '#666'}
+                                />
+                            </TouchableOpacity>
+                        );
+                    })()}
                 </View>
 
                 <TextInput
@@ -582,6 +620,62 @@ export default function AddTransactionScreen() {
                 onSelect={setSelectedCategory}
                 type={type}
             />
+
+            <Modal
+                visible={showOtherTypesModal}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={() => setShowOtherTypesModal(false)}
+            >
+                <View style={styles.typeModalOverlay}>
+                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowOtherTypesModal(false)} />
+                    <View style={styles.typeModalContent}>
+                        <Text style={styles.typeModalTitle}>{t('other_types')}</Text>
+                        {(
+                            [
+                                { value: 'transfer', label: t('transfer'), icon: 'swap-horizontal', activeBg: '#e3f2fd', activeColor: '#1565c0' },
+                                { value: 'loan', label: t('loan'), icon: 'hand-coin-outline', activeBg: '#fff3e0', activeColor: '#ef6c00' },
+                                { value: 'repayment', label: t('repayment'), icon: 'cash-plus', activeBg: '#e0f2f1', activeColor: '#00695c' },
+                                { value: 'borrow', label: t('borrow'), icon: 'bank-transfer-in', activeBg: '#ede7f6', activeColor: '#5e35b1' },
+                                { value: 'debt_repayment', label: t('debt_repayment'), icon: 'bank-transfer-out', activeBg: '#fbe9e7', activeColor: '#d84315' },
+                            ] as const
+                        ).map((opt) => {
+                            const isSelected = type === opt.value;
+                            return (
+                                <TouchableOpacity
+                                    key={opt.value}
+                                    style={[
+                                        styles.typeModalOption,
+                                        isSelected && { backgroundColor: opt.activeBg },
+                                    ]}
+                                    onPress={() => {
+                                        setType(opt.value);
+                                        if (paymentMethod === 'credit_card') {
+                                            setPaymentMethod('e-wallet');
+                                        }
+                                        setIsRecurring(false);
+                                        setShowOtherTypesModal(false);
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <MaterialCommunityIcons
+                                        name={opt.icon}
+                                        size={20}
+                                        color={opt.activeColor}
+                                    />
+                                    <Text style={[styles.typeModalOptionText, isSelected && { color: opt.activeColor, fontWeight: '600' }]}>
+                                        {opt.label}
+                                    </Text>
+                                    {isSelected && (
+                                        <MaterialCommunityIcons name="check" size={18} color={opt.activeColor} />
+                                    )}
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -597,26 +691,63 @@ const styles = StyleSheet.create({
     segmentedButton: {
         marginBottom: 20,
     },
-    typeGrid: {
+    typeRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
         gap: 8,
-        marginBottom: 20,
+        marginBottom: 16,
     },
-    typeChip: {
+    typeButton: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 20,
+        justifyContent: 'center',
+        gap: 4,
+        paddingVertical: 9,
+        paddingHorizontal: 8,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: '#E0E0E0',
         backgroundColor: '#FAFAFA',
     },
-    typeChipText: {
+    typeButtonText: {
         fontSize: 13,
         color: '#424242',
+    },
+    typeModalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    typeModalContent: {
+        width: '100%',
+        maxWidth: 340,
+        backgroundColor: '#fff',
+        borderRadius: 16,
+        padding: 16,
+        elevation: 5,
+    },
+    typeModalTitle: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: '#212121',
+        marginBottom: 10,
+        paddingHorizontal: 4,
+    },
+    typeModalOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        marginBottom: 4,
+    },
+    typeModalOptionText: {
+        flex: 1,
+        fontSize: 15,
+        color: '#212121',
     },
     input: {
         marginBottom: 16,

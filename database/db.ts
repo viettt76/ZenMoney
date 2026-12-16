@@ -48,7 +48,7 @@ export const initDatabase = async () => {
         category_id INTEGER,
         date TEXT NOT NULL,
         note TEXT,
-        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment')),
+        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment', 'borrow', 'debt_repayment')),
         payment_method TEXT DEFAULT 'e-wallet',
         balance_cash REAL DEFAULT 0,
         balance_e_wallet REAL DEFAULT 0,
@@ -83,7 +83,7 @@ export const initDatabase = async () => {
                         category_id INTEGER,
                         date TEXT NOT NULL,
                         note TEXT,
-                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment')),
+                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment', 'borrow', 'debt_repayment')),
                         payment_method TEXT DEFAULT 'e-wallet',
                         balance_cash REAL DEFAULT 0,
                         balance_e_wallet REAL DEFAULT 0,
@@ -114,7 +114,7 @@ export const initDatabase = async () => {
         try {
             const schemaRow = await getFirstRow("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'transactions'");
             const tableSql: string = schemaRow?.sql || '';
-            if (tableSql && !tableSql.includes("'loan'")) {
+            if (tableSql && !tableSql.includes("'borrow'")) {
                 await db.execAsync("ALTER TABLE transactions RENAME TO transactions_old_loan_mig");
                 await db.execAsync(`
                     CREATE TABLE transactions (
@@ -123,7 +123,7 @@ export const initDatabase = async () => {
                         category_id INTEGER,
                         date TEXT NOT NULL,
                         note TEXT,
-                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment')),
+                        type TEXT NOT NULL CHECK(type IN ('income', 'expense', 'transfer', 'loan', 'repayment', 'borrow', 'debt_repayment')),
                         payment_method TEXT DEFAULT 'e-wallet',
                         balance_cash REAL DEFAULT 0,
                         balance_e_wallet REAL DEFAULT 0,

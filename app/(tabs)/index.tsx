@@ -22,7 +22,7 @@ const HomeScreen = () => {
     const [totalBalance, setTotalBalance] = useState(0);
     const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([]);
     const [refreshing, setRefreshing] = useState(false);
-    const [balanceBreakdown, setBalanceBreakdown] = useState({ cash: 0, eWallet: 0, creditCard: 0, loanOutstanding: 0 });
+    const [balanceBreakdown, setBalanceBreakdown] = useState({ cash: 0, eWallet: 0, creditCard: 0, loanOutstanding: 0, borrowOutstanding: 0 });
     const [visible, setVisible] = useState(false);
 
     const loadData = React.useCallback(async () => {
@@ -196,6 +196,12 @@ const HomeScreen = () => {
                                 <Text style={styles.breakdownLabel}>{t('loan_outstanding')}</Text>
                                 <Text style={[styles.breakdownAmount, { color: balanceBreakdown.loanOutstanding > 0 ? '#FF9800' : '#757575' }]}>
                                     {formatMoney(balanceBreakdown.loanOutstanding)}
+                                </Text>
+                            </View>
+                            <View style={styles.breakdownItem}>
+                                <Text style={styles.breakdownLabel}>{t('borrow_outstanding')}</Text>
+                                <Text style={[styles.breakdownAmount, { color: balanceBreakdown.borrowOutstanding > 0 ? '#5E35B1' : '#757575' }]}>
+                                    {formatMoney(balanceBreakdown.borrowOutstanding)}
                                 </Text>
                             </View>
                             <Button onPress={() => setVisible(false)} style={{ marginTop: 16 }}>

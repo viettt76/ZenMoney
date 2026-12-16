@@ -84,7 +84,7 @@ export default function HistoryScreen() {
             if (startDate) filters.startDate = startDate;
             if (endDate) filters.endDate = endDate;
             if (type !== 'all') filters.type = type;
-            if (type !== 'transfer' && type !== 'loan' && type !== 'repayment' && selectedCategoryIds.length > 0) {
+            if (type !== 'transfer' && type !== 'loan' && type !== 'repayment' && type !== 'borrow' && type !== 'debt_repayment' && selectedCategoryIds.length > 0) {
                 filters.categoryIds = selectedCategoryIds;
             }
             if (paymentMethod !== 'all') filters.paymentMethod = paymentMethod;
@@ -154,14 +154,14 @@ export default function HistoryScreen() {
         setEndDate(draftEndDate);
         setType(draftType);
         setPaymentMethod(draftPaymentMethod);
-        const hideCategory = draftType === 'transfer' || draftType === 'loan' || draftType === 'repayment';
+        const hideCategory = draftType === 'transfer' || draftType === 'loan' || draftType === 'repayment' || draftType === 'borrow' || draftType === 'debt_repayment';
         setSelectedCategoryIds(hideCategory ? [] : draftCategoryIds);
         closeFilterModal();
     };
 
     const handleDraftTypeChange = (nextType: string) => {
         setDraftType(nextType);
-        if (nextType === 'transfer' || nextType === 'loan' || nextType === 'repayment') {
+        if (nextType === 'transfer' || nextType === 'loan' || nextType === 'repayment' || nextType === 'borrow' || nextType === 'debt_repayment') {
             setDraftCategoryIds([]);
         } else if (nextType === 'income' || nextType === 'expense') {
             const validIds = new Set(categories.filter((c) => c.type === nextType).map((c) => c.id));
@@ -220,6 +220,8 @@ export default function HistoryScreen() {
         { value: 'transfer', label: t('transfer') },
         { value: 'loan', label: t('loan') },
         { value: 'repayment', label: t('repayment') },
+        { value: 'borrow', label: t('borrow') },
+        { value: 'debt_repayment', label: t('debt_repayment') },
     ];
 
     const paymentMethodOptions = [
@@ -396,7 +398,7 @@ export default function HistoryScreen() {
                                 })}
                             </View>
 
-                            {draftType !== 'transfer' && draftType !== 'loan' && draftType !== 'repayment' && (
+                            {draftType !== 'transfer' && draftType !== 'loan' && draftType !== 'repayment' && draftType !== 'borrow' && draftType !== 'debt_repayment' && (
                                 <View style={styles.categorySection}>
                                     <View style={styles.categoryHeader}>
                                         <Text style={[styles.label, { marginBottom: 0 }]}>{t('category')}</Text>
