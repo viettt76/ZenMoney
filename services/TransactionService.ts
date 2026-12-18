@@ -265,10 +265,10 @@ class TransactionService {
     async getTotalBalance(): Promise<number> {
         try {
             const inflow = await getFirstRow(
-                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE type IN ('income', 'repayment')"
+                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE type IN ('income', 'repayment', 'borrow')"
             );
             const outflow = await getFirstRow(
-                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE (type = 'expense' AND COALESCE(payment_method, 'e-wallet') != 'credit_card') OR type = 'loan'"
+                "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE (type = 'expense' AND COALESCE(payment_method, 'e-wallet') != 'credit_card') OR type IN ('loan', 'debt_repayment')"
             );
             return inflow.total - outflow.total;
         } catch (error) {
@@ -278,7 +278,7 @@ class TransactionService {
     }
 
     // Get balance broken down by payment method
-    async getBalanceByPaymentMethod(): Promise<{ cash: number; eWallet: number; creditCard: number; loanOutstanding: number }> {
+    async getBalanceByPaymentMethod(): Promise<{ cash: number; eWallet: number; creditCard: number; loanOutstanding: number; borrowOutstanding: number }> {
         try {
             const rows = await getAllRows(
                 `SELECT type, payment_method, SUM(amount) as total 
@@ -290,6 +290,7 @@ class TransactionService {
             let eWallet = 0;
             let creditCard = 0;
             let loanOutstanding = 0;
+            let borrowOutstanding = 0;
 
             rows.forEach((row: any) => {
                 const amount = row.total;
@@ -311,6 +312,14 @@ class TransactionService {
                     if (method === 'cash') cash += amount;
                     else if (method === 'e-wallet') eWallet += amount;
                     loanOutstanding -= amount;
+                } else if (row.type === 'borrow') {
+                    if (method === 'cash') cash += amount;
+                    else if (method === 'e-wallet') eWallet += amount;
+                    borrowOutstanding += amount;
+                } else if (row.type === 'debt_repayment') {
+                    if (method === 'cash') cash -= amount;
+                    else if (method === 'e-wallet') eWallet -= amount;
+                    borrowOutstanding -= amount;
                 } else if (row.type === 'transfer') {
                     if (method === 'cash') {
                         cash -= amount;
@@ -322,7 +331,7 @@ class TransactionService {
                 }
             });
 
-            return { cash, eWallet, creditCard, loanOutstanding };
+            return { cash, eWallet, creditCard, loanOutstanding, borrowOutstanding };
         } catch (error) {
             console.error('Error getting balance by payment method:', error);
             throw error;
@@ -378,10 +387,10 @@ class TransactionService {
                 const amount = tx.amount;
                 const method = tx.payment_method || 'e-wallet';
 
-                if (tx.type === 'income' || tx.type === 'repayment') {
+                if (tx.type === 'income' || tx.type === 'repayment' || tx.type === 'borrow') {
                     if (method === 'cash') currentCash += amount;
                     else if (method === 'e-wallet') currentEWallet += amount;
-                } else if (tx.type === 'expense' || tx.type === 'loan') {
+                } else if (tx.type === 'expense' || tx.type === 'loan' || tx.type === 'debt_repayment') {
                     if (method === 'cash') currentCash -= amount;
                     else if (method === 'e-wallet') currentEWallet -= amount;
                 } else if (tx.type === 'transfer') {

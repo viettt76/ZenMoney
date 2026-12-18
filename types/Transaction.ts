@@ -1,5 +1,5 @@
 export type PaymentMethod = 'cash' | 'e-wallet' | 'credit_card';
-export type TransactionType = 'income' | 'expense' | 'transfer' | 'loan' | 'repayment';
+export type TransactionType = 'income' | 'expense' | 'transfer' | 'loan' | 'repayment' | 'borrow' | 'debt_repayment';
 
 export interface Transaction {
     id: number;
